@@ -1,0 +1,16 @@
+[toolchain]
+package_manager = "pnpm"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+signalfire = "BZvPMiVk8K3mZdca7pFACWHoy9g2wMAKEwgnMBexZMVF"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test -p signalfire"
