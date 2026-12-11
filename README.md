@@ -25,7 +25,8 @@ startup distribution* and *Discovery and trading for onchain startup fundraising
       attribution, milestone payouts with spend policy and audit log, evidence pins
 - [x] Tests: curve and rule vectors; end-to-end on LiteSVM from launch to the last payout
 - [x] Deployed to devnet
-- [ ] Shared TypeScript core (same math as the program)
+- [x] Shared TypeScript core (same math as the program, same vectors)
+- [x] Hub initialized on devnet: config [`4CLuFira8MEBNijzPp7EXG99rZLjki4THuWoXJDnfB7J`](https://explorer.solana.com/address/4CLuFira8MEBNijzPp7EXG99rZLjki4THuWoXJDnfB7J?cluster=devnet), quote mint = devnet USDC
 - [ ] Server: agents, evidence indexer, API
 - [ ] Web app: startup pages, evidence tab, discovery and compare
 
@@ -35,6 +36,7 @@ startup distribution* and *Discovery and trading for onchain startup fundraising
 NO_DNA=1 anchor build                                   # IDL and TypeScript types
 cd programs/signalfire && ~/.local/share/solana/install/active_release/bin/cargo-build-sbf --arch v3 && cd ../..
 cargo test                                              # logic tests + end to end on LiteSVM
+pnpm install && pnpm test:core                          # the TypeScript core against the same vectors
 ```
 
 Rust 1.97.1 (pinned), Anchor 0.32.1, Solana CLI 4.x.
