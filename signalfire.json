@@ -1,0 +1,6 @@
+{
+  "about": "Links this repository to its Signalfire attention token on Solana devnet. The evidence indexer marks the repository link as verified only when this mint matches the token's.",
+  "cluster": "devnet",
+  "symbol": "SIGNAL",
+  "mint": "EgpULydspUDeP265ifCNaD5YvutA2rDE7er6c2C3xRT4"
+}
