@@ -167,6 +167,9 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   }
 }
 
+// Public RPC rate limits surface as rejected promises deep inside web3.js; log them rather than exit.
+process.on('unhandledRejection', (e) => console.warn('unhandled:', String((e as Error)?.message ?? e).slice(0, 200)));
+
 createServer((req, res) => void route(req, res)).listen(config.port, () => {
   console.log(`Signalfire API on :${config.port} (${config.rpc})`);
   if (config.agents) startAgents();

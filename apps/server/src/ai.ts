@@ -8,8 +8,9 @@ import * as z from 'zod/v4';
 export const MODEL = 'claude-opus-5-5';
 const disabled = process.env.AI === '0';
 let client: Anthropic | null = null;
+let off = false;
 function getClient(): Anthropic | null {
-  if (disabled) return null;
+  if (disabled || off) return null;
   if (!client) {
     try {
       client = new Anthropic();
@@ -42,8 +43,10 @@ export async function write<S extends z.ZodType>(schema: S, system: string, prom
       if (e instanceof Anthropic.AuthenticationError) console.warn('ai: no credentials; using templates');
       else if (e instanceof Anthropic.RateLimitError) console.warn('ai: rate limited; using the template');
       else if (e instanceof Anthropic.APIError) console.warn(`ai: API error ${e.status}; using the template`);
+      else if (/authentication method/i.test(String((e as Error).message))) console.warn('ai: no credentials (ANTHROPIC_API_KEY or `ant auth login`); using templates for this run');
       else console.warn(`ai: ${(e as Error).message}; using the template`);
-      if (e instanceof Anthropic.AuthenticationError) client = null;
+      // No credentials or rejected ones: stop trying for this run, and say so once.
+      if (e instanceof Anthropic.AuthenticationError || /authentication method/i.test(String((e as Error).message))) off = true;
     }
   }
   return { value: fallback, model: 'template', at: Date.now() };
