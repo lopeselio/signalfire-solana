@@ -684,3 +684,48 @@ fn spend_policy_holds_payouts_over_the_founders_cap() {
     assert_eq!(env.get::<Campaign>(&campaign).phase, Phase::Expired);
     assert_eq!(env.get::<Creator>(&env.pda(&[b"creator", nova.pubkey().as_ref()])).missed, 1);
 }
+
+#[test]
+fn revoking_an_impostor_frees_the_name_for_the_real_creator() {
+    let mut env = Env::new();
+    let scout = env.user(0);
+    env.setup(&scout);
+    // The impostor is vetted first and admitted (no admitted name to imitate yet).
+    let (impostor, r) = env.creator(&scout, "n0va");
+    r.unwrap();
+    // The real creator is now refused as a lookalike of the impostor.
+    let (_nova, r) = env.creator(&scout, "nova");
+    r.unwrap();
+    let c: Creator = env.get(&env.pda(&[b"creator", _nova.pubkey().as_ref()]));
+    assert_eq!(c.status, CreatorStatus::Refused);
+
+    // Only the admin can revoke.
+    let revoke = |env: &mut Env, signer: &Keypair| {
+        env.call(
+            signalfire::accounts::RevokeCreator {
+                admin: p(&signer.pubkey()),
+                config: env.config(),
+                registry: env.pda(&[b"registry"]),
+                creator: env.pda(&[b"creator", impostor.pubkey().as_ref()]),
+            },
+            signalfire::instruction::RevokeCreator {},
+            &[signer],
+        )
+    };
+    assert!(revoke(&mut env, &scout).is_err());
+    let admin = env.admin.insecure_clone();
+    revoke(&mut env, &admin).unwrap();
+    let reg: signalfire::state::Registry = env.get(&env.pda(&[b"registry"]));
+    assert!(reg.names.is_empty());
+
+    // The real creator applies again from a new wallet and is admitted.
+    let (nova2, r) = env.creator(&scout, "nova");
+    r.unwrap();
+    let c: Creator = env.get(&env.pda(&[b"creator", nova2.pubkey().as_ref()]));
+    assert_eq!(c.status, CreatorStatus::Admitted);
+    // A new impostor wallet is refused again.
+    let (n0va2, r) = env.creator(&scout, "n0va");
+    r.unwrap();
+    let c: Creator = env.get(&env.pda(&[b"creator", n0va2.pubkey().as_ref()]));
+    assert_eq!(c.status, CreatorStatus::Refused);
+}

@@ -78,12 +78,20 @@ pub struct RevokeCreator<'info> {
     pub admin: Signer<'info>,
     #[account(seeds = [b"config"], bump = config.bump, has_one = admin @ SfError::NotAdmin)]
     pub config: Account<'info, Config>,
+    #[account(mut, seeds = [b"registry"], bump)]
+    pub registry: Account<'info, Registry>,
     #[account(mut, seeds = [b"creator", creator.wallet.as_ref()], bump = creator.bump)]
     pub creator: Account<'info, Creator>,
 }
 
-/// A revoked creator can't bid and can't be paid. Its name stays reserved.
+/// A revoked creator can't bid and can't be paid, and its wallet can never apply again (its creator account stays).
+/// Its name leaves the registry: otherwise an impostor admitted first would lock the real creator out for good. If
+/// someone else applies under that name later, the lookalike rule still compares it with every admitted name.
 pub fn revoke_creator(ctx: Context<RevokeCreator>) -> Result<()> {
-    ctx.accounts.creator.status = CreatorStatus::Revoked;
+    let c = &mut ctx.accounts.creator;
+    if c.status == CreatorStatus::Admitted {
+        ctx.accounts.registry.names.retain(|n| n != &c.name);
+    }
+    c.status = CreatorStatus::Revoked;
     Ok(())
 }
