@@ -239,6 +239,9 @@ async function holders(s: Snapshot, st: Startup, quoteMint: PublicKey): Promise<
     }
     for (const c of s.campaigns.filter((x) => x.startup === st.symbol && x.phase === 'voting')) {
       if (c.voters.includes(me) || member.joined >= c.proposed || !c.winner) continue;
+      // The snapshot may be a tick old: skip if a majority has already decided.
+      const fresh = await as(kp).account.campaign.fetch(pdas.campaign(c.id));
+      if (!('voting' in fresh.phase)) continue;
       const yes = holderApproves(h.maxShareBps, BigInt(c.price), BigInt(c.budget));
           await act(`${h.name} (holder agent)`, `voted ${yes ? 'yes' : 'no'} on funding #${c.id} at ${usdc(BigInt(c.price))}`, () =>
         as(kp).methods.vote(yes).accountsPartial({ voter: kp.publicKey, startup: pdas.startup(st.symbol), campaign: pdas.campaign(c.id), creator: pdas.creator(new PublicKey(c.winner!)) }).rpc(), 'vote', { campaign: c.id, startup: st.symbol });
