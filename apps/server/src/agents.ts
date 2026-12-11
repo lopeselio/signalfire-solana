@@ -32,6 +32,12 @@ type Startup = Snapshot['startups'][number];
 type Campaign = Snapshot['campaigns'][number];
 const now = () => Math.floor(Date.now() / 1000);
 
+/** The next audit entry's address. Read fresh: each vetting or payout in the same tick moves it. */
+async function nextAudit(): Promise<PublicKey> {
+  const cfg = await as(operator ?? scout!).account.config.fetch(pdas.config());
+  return pdas.audit(BigInt(cfg.auditLen.toString()));
+}
+
 async function act(who: string, what: string, fn: () => Promise<string>, kind: string, extra: { campaign?: number; startup?: string } = {}): Promise<boolean> {
   try {
     const tx = await fn();
@@ -109,11 +115,10 @@ async function vet(s: Snapshot, c: Snapshot['creators'][number]): Promise<void> 
   );
   const report = JSON.stringify(r.value);
   const reportHash = sha(report);
-  const cfg = s.config!;
-  const ok = await act('Lens (scout)', `filed a vetting report for ${c.name}; admission is the program's rule`, () =>
+  const ok = await act('Lens (scout)', `filed a vetting report for ${c.name}; admission is the program's rule`, async () =>
     as(scout!)
       .methods.vetCreator(Array.from(reportHash))
-      .accountsPartial({ scout: scout!.publicKey, config: pdas.config(), registry: pdas.registry(), creator: pdas.creator(new PublicKey(c.wallet)), audit: pdas.audit(BigInt(cfg.auditLen)), systemProgram: SystemProgram.programId })
+      .accountsPartial({ scout: scout!.publicKey, config: pdas.config(), registry: pdas.registry(), creator: pdas.creator(new PublicKey(c.wallet)), audit: await nextAudit(), systemProgram: SystemProgram.programId })
       .rpc(), 'vet');
   if (ok) write(`vetting/${c.wallet}.json`, { report: r.value, reportHash: hex(reportHash), model: r.model, at: r.at });
 }
@@ -207,10 +212,10 @@ async function crank(s: Snapshot, c: Campaign, st: Startup, quoteMint: PublicKey
     if (t > c.deadline + MARGIN) {
       await act('Operator (anyone may)', `expired #${c.id}: the unpaid part returns to the treasury`, () => as(operator!).methods.expireCampaign().accountsPartial({ startup: pdas.startup(st.symbol), campaign: pdas.campaign(c.id), creator: pdas.creator(winner) }).rpc(), 'expire', { campaign: c.id, startup: st.symbol });
     } else if (unlocked(c.target, c.results) > c.milestonesPaid) {
-      await act('Operator (anyone may)', `asked the treasury to pay milestone ${c.milestonesPaid + 1} of #${c.id}; the spend policy decides`, () =>
+      await act('Operator (anyone may)', `asked the treasury to pay milestone ${c.milestonesPaid + 1} of #${c.id}; the spend policy decides`, async () =>
         as(operator!)
           .methods.claimMilestone()
-          .accountsPartial({ cranker: operator!.publicKey, config: pdas.config(), startup: pdas.startup(st.symbol), campaign: pdas.campaign(c.id), creator: pdas.creator(winner), quoteMint, treasury: pdas.treasury(pdas.startup(st.symbol)), payee: quoteAta(winner, quoteMint), audit: pdas.audit(BigInt(s.config!.auditLen)), quoteTokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId })
+          .accountsPartial({ cranker: operator!.publicKey, config: pdas.config(), startup: pdas.startup(st.symbol), campaign: pdas.campaign(c.id), creator: pdas.creator(winner), quoteMint, treasury: pdas.treasury(pdas.startup(st.symbol)), payee: quoteAta(winner, quoteMint), audit: await nextAudit(), quoteTokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId })
           .rpc(), 'payout', { campaign: c.id, startup: st.symbol });
     }
   }
@@ -264,8 +269,11 @@ export async function tick(): Promise<void> {
     const s = await snapshot(0);
     if (!s.config) return;
       const quoteMint = new PublicKey(s.config.quoteMint);
-    for (const p of [...CREATORS, IMPOSTOR]) await apply(s, p);
-    for (const c of s.creators.filter((x) => x.status === 'applied')) await vet(s, c);
+    for (const p of CREATORS) await apply(s, p);
+    // The impostor shows up once the real creator is in, to show the lookalike rule refusing it.
+    if (s.creators.some((c) => c.name === 'nova' && c.status === 'admitted')) await apply(s, IMPOSTOR);
+    const applicants = s.creators.filter((x) => x.status === 'applied').sort((x, y) => x.applied - y.applied || x.name.localeCompare(y.name));
+    for (const c of applicants) await vet(s, c);
     for (const st of s.startups.filter((x) => x.open)) {
       await holders(s, st, quoteMint);
       for (const c of s.campaigns.filter((x) => x.startup === st.symbol)) {
