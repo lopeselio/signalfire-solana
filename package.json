@@ -9,7 +9,8 @@
   "scripts": {
     "build:program": "cd programs/signalfire && ~/.local/share/solana/install/active_release/bin/cargo-build-sbf --arch v3",
     "test:core": "pnpm --filter @signalfire/core test",
-    "init:devnet": "tsx scripts/init.ts"
+    "init:devnet": "tsx scripts/init.ts",
+    "sync:idl": "sh scripts/sync-idl.sh"
   },
   "devDependencies": {
     "tsx": "^4.19.0",
