@@ -5,13 +5,41 @@ import { quoteBuy, quoteSell, flagNames, OUTCOME } from '@signalfire/core';
 import { startAgents } from './agents.ts';
 import { config, explorer } from './config.ts';
 import { loadStored } from './evidence.ts';
-import { snapshot, type Snapshot } from './snapshot.ts';
+import { invalidate, snapshot, type Snapshot } from './snapshot.ts';
 import { getWire, read } from './store.ts';
 import { CREATORS, HOLDERS, IMPOSTOR, agentKey } from './personas.ts';
+import { build, me, send } from './tx.ts';
 
 const TERMS =
   'An attention token is NOT equity, NOT a share of revenue, profits or the treasury, and NOT a promise of anything. ' +
   "Its trading fees can only fund the startup's marketing campaigns. Devnet only: no real money.";
+
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > 16_384) throw Object.assign(new Error('body too large'), { status: 413 });
+    chunks.push(c as Buffer);
+  }
+  const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw Object.assign(new Error('expected a JSON object'), { status: 400 });
+  return v as Record<string, unknown>;
+}
+
+// A small per-client limit on the endpoints that hit the RPC hardest.
+const hits = new Map<string, { n: number; t: number }>();
+function limited(req: IncomingMessage, perMin = 30): boolean {
+  const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '?').split(',')[0].trim();
+  const now = Date.now();
+  const h = hits.get(ip);
+  if (!h || now - h.t > 60_000) {
+    hits.set(ip, { n: 1, t: now });
+    return false;
+  }
+  h.n += 1;
+  return h.n > perMin;
+}
 
 function json(res: ServerResponse, code: number, body: unknown): void {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
@@ -81,6 +109,29 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const p = url.pathname;
   try {
     if (p === '/api/health') return json(res, 200, { ok: true });
+    if (req.method === 'POST' && (p === '/api/tx' || p === '/api/send')) {
+      if (limited(req)) return json(res, 429, { error: 'too many requests; wait a minute' });
+      const body = await readBody(req);
+      if (p === '/api/tx') {
+        try {
+          return json(res, 200, await build(body));
+        } catch (e) {
+          return json(res, 400, { error: (e as Error).message, logs: (e as { logs?: string[] }).logs?.slice(-12) ?? [] });
+        }
+      }
+      try {
+        const sig = await send(String(body.tx ?? ''));
+        invalidate();
+        return json(res, 200, { signature: sig, url: explorer('tx', sig) });
+      } catch (e) {
+        return json(res, 400, { error: (e as Error).message });
+      }
+    }
+    const mw = /^\/api\/me\/([1-9A-HJ-NP-Za-km-z]{32,44})$/.exec(p);
+    if (mw) {
+      if (limited(req, 60)) return json(res, 429, { error: 'too many requests' });
+      return json(res, 200, await me(mw[1]));
+    }
     if (p === '/api/state') return json(res, 200, publicState(await snapshot()));
     if (p === '/api/wire') return json(res, 200, getWire().slice(0, 100).map((w) => ({ ...w, url: w.tx ? explorer('tx', w.tx) : null })));
     if (p === '/api/audit') {
@@ -163,7 +214,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     }
     return json(res, 404, { error: 'not found' });
   } catch (e) {
-    json(res, 500, { error: (e as Error).message });
+    json(res, (e as { status?: number }).status ?? 500, { error: (e as Error).message });
   }
 }
 

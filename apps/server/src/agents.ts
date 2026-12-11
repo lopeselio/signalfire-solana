@@ -103,7 +103,9 @@ async function apply(s: Snapshot, p: CreatorPersona): Promise<void> {
 async function vet(s: Snapshot, c: Snapshot['creators'][number]): Promise<void> {
   if (!scout) return;
   const persona = [...CREATORS, IMPOSTOR].find((p) => agentKey(p.key)?.publicKey.toBase58() === c.wallet);
-  const profile = persona?.profile ?? '(profile kept by the applicant)';
+  const submitted = read<{ profile: string } | null>(`profiles/${c.wallet}.json`, null);
+  // A profile only counts if it matches the hash the applicant put onchain.
+  const profile = persona?.profile ?? (submitted && hex(sha(submitted.profile)) === c.profileHash ? submitted.profile : '(no profile matching the onchain hash)');
   const admitted = s.registry;
   const r = await aiWrite(
     VettingNote,
