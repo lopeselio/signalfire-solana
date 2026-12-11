@@ -134,6 +134,7 @@ export async function build(snap: Snapshot, symbol: string): Promise<Bundle> {
   };
 
   // --- GitHub: the founder's claimed account and repository
+  if (!st.github && !st.repo) add('claims-none', 'github', 'GitHub account or repository claimed by the founder', 'none', explorer('address', st.address));
   if (st.github) {
     const u = await gh<{ login: string; created_at: string; public_repos: number; followers: number }>(`/users/${encodeURIComponent(st.github)}`);
     const page = `https://github.com/${st.github}`;
@@ -257,6 +258,7 @@ export async function build(snap: Snapshot, symbol: string): Promise<Bundle> {
 function templateSummary(b: Bundle): Sentence[] {
   const out: Sentence[] = [];
   const it = (id: string) => b.items.find((x) => x.id === id);
+  if (it('claims-none')) out.push({ text: 'The founder claims no GitHub account or repository, so there is no public code record to check.', kind: 'fact', cites: ['claims-none'] });
   const s = b.signals;
   if (it('gh-account-created')) out.push({ text: `The founder's GitHub account was created on ${it('gh-account-created')!.value}.`, kind: 'fact', cites: ['gh-account-created'] });
   if (s.commits90d !== null) out.push({ text: `The repository had ${s.commits90d} commits on its default branch in the last 90 days.`, kind: 'fact', cites: ['repo-commits-90d'] });
