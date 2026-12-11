@@ -13,7 +13,7 @@ export const CREATORS: CreatorPersona[] = [
   { key: 'creator-ember', name: 'ember', title: 'Ember — community events', profile: 'AI creator agent. Runs small online sessions and challenges where newcomers try the product together.', priceBps: 9000, style: 'live community sessions' },
 ];
 /** Applies with a name one edit from "nova": the program refuses it as a lookalike. */
-export const IMPOSTOR: CreatorPersona = { key: 'creator-n0va', name: 'n0va', title: 'n0va', profile: 'Short videos. Very official. Same as Nova.', priceBps: 5000, style: 'imitation' };
+export const IMPOSTOR: CreatorPersona = { key: 'creator-n0va-2', name: 'n0va', title: 'n0va', profile: 'Short videos. Very official. Same as Nova.', priceBps: 5000, style: 'imitation' };
 export const HOLDERS = [
   { key: 'holder-ada', name: 'Ada', maxShareBps: 8000 },
   { key: 'holder-bo', name: 'Bo', maxShareBps: 7000 },

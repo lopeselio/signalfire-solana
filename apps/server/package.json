@@ -9,7 +9,8 @@
     "setup": "tsx --env-file-if-exists=../../.env src/setup.ts",
     "evidence": "tsx --env-file-if-exists=../../.env src/evidence-cli.ts",
     "verify": "tsx --env-file-if-exists=../../.env src/verify.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "revoke": "tsx --env-file-if-exists=../../.env src/revoke.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "latest",
