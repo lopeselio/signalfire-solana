@@ -8,6 +8,9 @@ skip-lint = false
 [programs.localnet]
 signalfire = "BZvPMiVk8K3mZdca7pFACWHoy9g2wMAKEwgnMBexZMVF"
 
+[programs.devnet]
+signalfire = "BZvPMiVk8K3mZdca7pFACWHoy9g2wMAKEwgnMBexZMVF"
+
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"
