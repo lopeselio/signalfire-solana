@@ -1,0 +1,24 @@
+{
+  "name": "signalfire-solana",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.26.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:program": "cd programs/signalfire && ~/.local/share/solana/install/active_release/bin/cargo-build-sbf --arch v3",
+    "test:core": "pnpm --filter @signalfire/core test",
+    "init:devnet": "tsx scripts/init.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.3",
+    "@types/node": "^22.10.0"
+  },
+  "dependencies": {
+    "@signalfire/sdk": "workspace:*",
+    "@coral-xyz/anchor": "^0.32.1",
+    "@solana/web3.js": "^1.98.0"
+  }
+}
