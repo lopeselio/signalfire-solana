@@ -27,8 +27,28 @@ startup distribution* and *Discovery and trading for onchain startup fundraising
 - [x] Deployed to devnet
 - [x] Shared TypeScript core (same math as the program, same vectors)
 - [x] Hub initialized on devnet: config [`4CLuFira8MEBNijzPp7EXG99rZLjki4THuWoXJDnfB7J`](https://explorer.solana.com/address/4CLuFira8MEBNijzPp7EXG99rZLjki4THuWoXJDnfB7J?cluster=devnet), quote mint = devnet USDC
-- [ ] Server: agents, evidence indexer, API
-- [ ] Web app: startup pages, evidence tab, discovery and compare
+- [x] Server: evidence collector (GitHub + chain, hash pinned onchain), agent loop, read-only API, unsigned-transaction builder
+- [x] Web app: discover and compare, startup pages with an Evidence tab, trading, council votes, creator applications, launch
+- [ ] Sealing and revealing bids from the browser (the demo's creators are agents)
+- [ ] Creator badge and campaign receipt NFTs (in the NEAR version)
+
+## Run it
+
+```bash
+pnpm install
+pnpm --filter @signalfire/server setup        # once: demo startups, agent keys (~/.config/solana/signalfire-agents), small USDC grants
+pnpm --filter @signalfire/server start        # API on :8872 with the agent loop (AGENTS=0 for the API alone)
+pnpm --filter @signalfire/web build && pnpm --filter @signalfire/web start   # web app on :8871
+pnpm --filter @signalfire/server evidence SIGNAL --publish                  # rebuild a startup's evidence and pin its hash
+```
+
+The server reads `ANTHROPIC_API_KEY` (or an `ant auth login` profile) for the scout's notes, pitches and evidence
+summaries, and falls back to plain templates without it. `GITHUB_TOKEN` raises GitHub's rate limit. Neither is
+required. Signing keys live under `~/.config/solana`, never in the repository.
+
+How a transaction works: the browser asks the server for an unsigned transaction (`POST /api/tx`); the server builds
+it with your wallet as the only signer, simulates it, and returns it with a plain summary; you check it and your
+wallet signs; the server submits the signed bytes (`POST /api/send`). The server never holds a user's key.
 
 ## Build and test
 
